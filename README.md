@@ -13,13 +13,23 @@ The top of `main.js` holds the contract address, X link and buy link:
 
 ```js
 const CONFIG = {
-  CA: 'FTu55MyigXns96jz4nTCDDiTCjYJjyrHSceCgG9Upump',
+  CA: '',        // empty = "COMING SOON"
   X_URL: 'https://x.com/foodcoinpf',
-  BUY_URL: 'https://pump.fun/coin/FTu55MyigXns96jz4nTCDDiTCjYJjyrHSceCgG9Upump'
+  BUY_URL: ''    // empty = "Soon"
 };
 ```
 
 Every X button, the Buy button and the Copy CA controls pick these up automatically.
+
+## Launching the new coin
+
+The site is in pre-launch mode: CA "coming soon", Meal Meter at zero with no upstream calls. To go live:
+
+1. `main.js`: fill in `CA` and `BUY_URL`.
+2. `api/_lib/meter-core.js`: set the new `mint` and donation `configId` in `EXPECTED` (and the beneficiary, if it changed).
+3. Regenerate `api/_data/settled-snapshot.json` (it still holds the previous coin's receipts).
+4. `api/meter.js`: set `LAUNCHED = true`; `index.html`: remove `data-prelaunch` from the meter section.
+5. Bump the `?v=` tags.
 
 ## Meal Meter (settled donations, server-side)
 

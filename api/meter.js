@@ -16,6 +16,11 @@
 const core = require('./_lib/meter-core');
 const snapshot = require('./_data/settled-snapshot.json');
 
+// Pre-launch switch. false = answer with zeros and call nothing upstream.
+// When the new coin is live: update EXPECTED (mint, configId) in _lib/meter-core.js, regenerate
+// _data/settled-snapshot.json, set this to true, and remove data-prelaunch from index.html.
+const LAUNCHED = false;
+
 const SETTLED_TTL = 5 * 60 * 1000; // re-read receipts at most every 5 minutes per instance
 const CHAIN_TTL = 2 * 60 * 1000;
 const STALE_AFTER = 20 * 60 * 1000;
@@ -84,7 +89,21 @@ async function refresh() {
   return state.inflight;
 }
 
+function prelaunchPayload() {
+  const at = new Date().toISOString();
+  return {
+    version: 2,
+    prelaunch: true,
+    mint: '',
+    generatedAt: at,
+    settled: { ...core.summarize(new Map()), fetchedAt: at, source: 'prelaunch', stale: false, error: null },
+    pending: { slot: 0, locked: false, shareBps: 0, creatorVaultLamports: '0', ammVaultLamports: '0', donation: null, accounts: null, fetchedAt: at, stale: false, error: null },
+    errors: { settled: null, chain: null }
+  };
+}
+
 function payload() {
+  if (!LAUNCHED) return prelaunchPayload();
   const now = Date.now();
   return {
     version: 2,
@@ -111,7 +130,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.statusCode = 405; res.setHeader('Allow', 'GET, HEAD'); return res.end();
   }
-  try { await refresh(); } catch (e) { console.error('[meter] refresh crashed:', e.message); }
+  if (LAUNCHED) try { await refresh(); } catch (e) { console.error('[meter] refresh crashed:', e.message); }
   const body = JSON.stringify(payload());
   res.statusCode = 200;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');

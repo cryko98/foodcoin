@@ -13,7 +13,8 @@
   const REFRESH_MS = 5 * 60 * 1000;
   const REUSE_MS = 4 * 60 * 1000;
   const TIMEOUT_MS = 12000;
-  const CACHE_KEY = 'foodcoin:meter:v2';
+  const CACHE_KEY = 'foodcoin:meter:v3';
+  try { localStorage.removeItem('foodcoin:meter:v2'); } catch {} // readings of the previous coin
 
   const $ = (s, c = document) => c.querySelector(s);
   const card = $('.meter-card');
@@ -160,6 +161,19 @@
     els.updated.textContent = parts.join(' · ');
   }
   setInterval(updateStatusLine, 15000);
+
+  /* ---------- pre-launch: everything at zero, no requests ---------- */
+  if (card.closest('[data-prelaunch]')) {
+    els.usd.textContent = els.fees.textContent = els.tSent.textContent = '$0';
+    els.receipts.textContent = '0';
+    els.tVault.textContent = els.tPending.textContent = sol('0');
+    for (const a of [els.tVaultLink, els.tPendingLink, els.tSentLink]) setLink(a, null);
+    els.ca.textContent = 'Coming soon';
+    els.ca.removeAttribute('href');
+    els.updated.textContent = 'The counter starts when the coin launches';
+    setLive('is-idle', 'Starts at launch');
+    return;
+  }
 
   /* ---------- polling (frugal) ---------- */
   let busy = false, lastFetchAt = 0, onScreen = false;

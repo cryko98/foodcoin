@@ -12,11 +12,11 @@
   <meta property="og:image" content="assets/banner.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="assets/banner.jpg">
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-santa.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon-santa.png">
 
-  <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261125">
-  <link rel="stylesheet" href="styles.css?v=20261125">
+  <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261223">
+  <link rel="stylesheet" href="styles.css?v=20261223">
 </head>
 <body class="is-loading">
 
@@ -26,8 +26,8 @@
     <div class="pl-curtain bottom"></div>
     <div class="pl-inner">
       <div class="pl-logo">
-        <img class="pl-ghost" src="assets/logo.jpg" alt="">
-        <img class="pl-fill" src="assets/logo.jpg" alt="">
+        <img class="pl-ghost" src="assets/logo-santa.png" alt="">
+        <img class="pl-fill" src="assets/logo-santa.png" alt="">
       </div>
       <div class="pl-word">Setting the table</div>
       <div class="pl-count"><span>000</span>%</div>
@@ -44,7 +44,7 @@
 
   <header class="nav">
     <a href="#top" class="brand" data-scroll>
-      <img src="assets/apple-touch-icon.png" alt="" width="38" height="38">
+      <img src="assets/apple-touch-icon-santa.png" alt="" width="38" height="38">
       <span>Foodcoin</span>
     </a>
     <nav class="nav-links" aria-label="Sections">
@@ -80,7 +80,7 @@
         <div class="coin-float">
           <div class="coin-tilt">
             <div class="coin">
-              <div class="coin-face coin-front"><img src="assets/logo.jpg" alt=""></div>
+              <div class="coin-face coin-front"><img src="assets/coin-front-santa.png" alt=""></div>
               <div class="coin-face coin-back"><img src="assets/coin-back.svg" alt=""></div>
             </div>
           </div>
@@ -111,7 +111,8 @@
     </section>
 
     <!-- ============ MEAL METER (live, on-chain) ============ -->
-    <section class="meter" id="meter" data-theme="cream" aria-label="Live donation tracker">
+    <!-- data-prelaunch: meter shows zero and makes no requests. Remove it when the new coin is live. -->
+    <section class="meter" id="meter" data-prelaunch data-theme="cream" aria-label="Live donation tracker">
       <div class="meter-card">
         <div class="meter-top">
           <p class="label"><span>Live</span> The meal meter</p>
@@ -187,8 +188,8 @@
     <section class="bands" aria-hidden="true">
       <div class="band band-red">
         <div class="marquee-track">
-          <span>Put food on the table <img src="assets/favicon-32.png" alt=""> $FOOD <img src="assets/favicon-32.png" alt=""> Feed a family this Christmas <img src="assets/favicon-32.png" alt=""> One trade, one plate <img src="assets/favicon-32.png" alt=""></span>
-          <span>Put food on the table <img src="assets/favicon-32.png" alt=""> $FOOD <img src="assets/favicon-32.png" alt=""> Feed a family this Christmas <img src="assets/favicon-32.png" alt=""> One trade, one plate <img src="assets/favicon-32.png" alt=""></span>
+          <span>Put food on the table <img src="assets/favicon-santa.png" alt=""> $FOOD <img src="assets/favicon-santa.png" alt=""> Feed a family this Christmas <img src="assets/favicon-santa.png" alt=""> One trade, one plate <img src="assets/favicon-santa.png" alt=""></span>
+          <span>Put food on the table <img src="assets/favicon-santa.png" alt=""> $FOOD <img src="assets/favicon-santa.png" alt=""> Feed a family this Christmas <img src="assets/favicon-santa.png" alt=""> One trade, one plate <img src="assets/favicon-santa.png" alt=""></span>
         </div>
       </div>
       <div class="band band-cream">
@@ -311,7 +312,7 @@
 
         <div class="flow" aria-hidden="true">
           <div class="flow-line"><span></span></div>
-          <img class="flow-coin" src="assets/favicon-32.png" alt="">
+          <img class="flow-coin" src="assets/favicon-santa.png" alt="">
           <div class="flow-labels"><span>Trade</span><span>Collect</span><span>Cook</span><span>Prove</span></div>
         </div>
       </div>
@@ -613,10 +614,10 @@
     };
     setTimeout(function () { if (!window.__fcBooted) window.__fcRescue(); }, 8000);
   </script>
-  <script src="meter.js?v=20261125"></script>
+  <script src="meter.js?v=20261223"></script>
   <script src="assets/vendor/gsap.min.js"></script>
   <script src="assets/vendor/ScrollTrigger.min.js"></script>
   <script src="assets/vendor/lenis.min.js"></script>
-  <script src="main.js?v=20261125"></script>
+  <script src="main.js?v=20261223"></script>
 </body>
 </html>

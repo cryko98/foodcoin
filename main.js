@@ -6,9 +6,9 @@
 
   /* ======= LAUNCH CONFIG: fill these in when ready ======= */
   const CONFIG = {
-    CA: 'FTu55MyigXns96jz4nTCDDiTCjYJjyrHSceCgG9Upump', // $FOOD contract address. Empty = "COMING SOON"
+    CA: '', // $FOOD contract address. Empty = "COMING SOON"
     X_URL: 'https://x.com/foodcoinpf', // official X account
-    BUY_URL: 'https://pump.fun/coin/FTu55MyigXns96jz4nTCDDiTCjYJjyrHSceCgG9Upump', // empty = "soon" toast
+    BUY_URL: '', // empty = "soon" toast
   };
 
   const $ = (s, c = document) => c.querySelector(s);
