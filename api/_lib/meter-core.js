@@ -13,9 +13,10 @@ const {
 } = require('@solana/addresses');
 
 const EXPECTED = Object.freeze({
-  mint: '8epN9QgekaNwFti7RHkTPMEw2qJFHhe3EWuCuqoFpump',
+  mint: 'FTu55MyigXns96jz4nTCDDiTCjYJjyrHSceCgG9Upump',
   chainId: 101,
   donationSource: 'pfeeUxB6jkeY1Hxd7CsFCAjcbHA9rWtchMGdZ6VojVZ',          // Pump Fees program
+  configId: '0x97e48800947c64f7eb8c4e73cf9cc87c03d796a1c16ecf9f1078b90439120265', // = on-chain config_id BDvgEy72…
   charityId: '245683b3-5f36-5f59-be9d-54127a9a744f',                      // Feeding America on donate.gg
   charityName: 'Feeding America',
   usdc: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
@@ -23,7 +24,6 @@ const EXPECTED = Object.freeze({
   wsol: 'So11111111111111111111111111111111111111112'
 });
 const MEALS_PER_USD = 20n;
-const CONFIG_API = 'https://api.donate.gg/api/v1/configs/';
 const DONATE_API = 'https://api.donate.gg/api/v1/charities/' + EXPECTED.charityId + '/donations';
 const MAX_PAGES = 100;
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
@@ -92,7 +92,7 @@ async function fetchAllReceipts(fetchImpl, { apiKey, limit = 200, maxPages = MAX
 }
 
 // Validates one FOOD beneficiary receipt. Throws (rejecting the refresh) when anything is inconsistent.
-function validateReceipt(r, { configId } = {}) {
+function validateReceipt(r) {
   const d = r.donationReceipt;
   const fail = m => { throw new RefreshRejected(`FOOD receipt ${r && r.id}: ${m}`); };
   if (typeof r.id !== 'string' || !r.id) fail('missing receipt id');
@@ -101,7 +101,7 @@ function validateReceipt(r, { configId } = {}) {
   const es = d.externalSubject;
   if (es.chainId !== EXPECTED.chainId || es.token.chainId !== EXPECTED.chainId) fail('wrong chain');
   if (!es.donationSource || es.donationSource.address !== EXPECTED.donationSource) fail('unexpected donation source');
-  if (!d.config || !/^0x[0-9a-f]{64}$/.test(d.config.id) || (configId && d.config.id !== configId)) fail('unexpected donation config');
+  if (!d.config || d.config.id !== EXPECTED.configId) fail('unexpected donation config');
   if (!r.target || !r.target.charity || r.target.charity.id !== EXPECTED.charityId) fail('unexpected beneficiary');
   if (!r.target.chain || r.target.chain.id !== EXPECTED.chainId) fail('beneficiary not on Solana');
   const st = d.settlementToken;
@@ -133,12 +133,12 @@ const fingerprint = x => [x.netE6, x.grossE6, x.feeE6, x.tipE6, x.sourceLamports
 // Builds the settled ledger: dedupes by beneficiary receipt id (NOT by tx hash — batches share one tx),
 // ignores identical repeats, rejects conflicting duplicates, and enforces that already-committed history
 // is still present and unchanged.
-function buildLedger(receipts, { committed, configId } = {}) {
+function buildLedger(receipts, { committed } = {}) {
   const ledger = new Map();
   let unrelated = 0;
   for (const r of receipts) {
     if (!isFoodReceipt(r)) { unrelated++; continue; }
-    const x = validateReceipt(r, { configId });
+    const x = validateReceipt(r);
     const prev = ledger.get(x.id);
     if (prev) {
       if (fingerprint(prev) !== fingerprint(x)) throw new RefreshRejected(`conflicting duplicate receipt ${x.id}`);
@@ -200,18 +200,17 @@ function ledgerFromJson(arr) {
 const enc = getAddressEncoder(), dec = getAddressDecoder();
 const pdaOf = async (seeds, program) => (await getProgramDerivedAddress({ programAddress: address(program), seeds }))[0];
 
-const addrCache = new Map();
-async function deriveAccounts(mintAddress = EXPECTED.mint) {
-  if (addrCache.has(mintAddress)) return addrCache.get(mintAddress);
-  const mint = enc.encode(address(mintAddress));
+let addrCache = null;
+async function deriveAccounts() {
+  if (addrCache) return addrCache;
+  const mint = enc.encode(address(EXPECTED.mint));
   const sharing = await pdaOf(['sharing-config', mint], PROGRAMS.fees);
   const sharingB = enc.encode(sharing);
   const curveVault = await pdaOf(['creator-vault', sharingB], PROGRAMS.pump);
   const ammAuth = await pdaOf(['creator_vault', sharingB], PROGRAMS.amm);
   const ammVault = await pdaOf([enc.encode(ammAuth), enc.encode(address(PROGRAMS.token)), enc.encode(address(EXPECTED.wsol))], PROGRAMS.ata);
-  const out = { sharing, curveVault, ammAuth, ammVault };
-  addrCache.set(mintAddress, out);
-  return out;
+  addrCache = { sharing, curveVault, ammAuth, ammVault };
+  return addrCache;
 }
 const wsolAtaOf = async owner => pdaOf([enc.encode(address(owner)), enc.encode(address(PROGRAMS.token)), enc.encode(address(EXPECTED.wsol))], PROGRAMS.ata);
 
@@ -244,17 +243,13 @@ async function readChain(rpc, { minContextSlot = 0 } = {}) {
   const a = await deriveAccounts();
   const opts = { encoding: 'base64', commitment: 'finalized' };
   if (minContextSlot) opts.minContextSlot = minContextSlot;
-  const res = await rpc('getMultipleAccounts', [[a.sharing, a.curveVault, a.ammVault, EXPECTED.mint], opts]);
+  const res = await rpc('getMultipleAccounts', [[a.sharing, a.curveVault, a.ammVault], opts]);
   const slot = res.context.slot;
   if (minContextSlot && slot < minContextSlot) throw new Error('stale snapshot');
-  const [sharingAcc, vaultAcc, ammAcc, mintAcc] = res.value;
-  if (!mintAcc) return { launched: false, slot }; // pre-mint: the coin does not exist on-chain yet
+  const [sharingAcc, vaultAcc, ammAcc] = res.value;
   const b = acc => (acc ? Buffer.from(acc.data[0], 'base64') : null);
 
-  const accountsOut = { sharing: a.sharing, creatorVault: a.curveVault, pumpswapVault: a.ammVault };
-  // live, but no fee sharing set up: nothing is routed to charity, so report exactly that
-  if (!sharingAcc) return { launched: true, slot, locked: false, shareBps: 0, creatorVaultLamports: '0', ammVaultLamports: '0', donation: null, accounts: accountsOut };
-  if (sharingAcc.owner !== PROGRAMS.fees || hex8(b(sharingAcc)) !== DISC.sharing) throw new Error('unexpected fee-sharing account');
+  if (!sharingAcc || sharingAcc.owner !== PROGRAMS.fees || hex8(b(sharingAcc)) !== DISC.sharing) throw new Error('fee-sharing config not found');
   const sd = b(sharingAcc);
   if (keyAt(sd, 11) !== EXPECTED.mint) throw new Error('fee-sharing config is for another mint');
   const locked = sd[75] === 1;
@@ -293,7 +288,7 @@ async function readChain(rpc, { minContextSlot = 0 } = {}) {
     const pending = (lam > rentD ? lam - rentD : 0n) + (ataAcc ? u64(Buffer.from(ataAcc.data[0], 'base64'), 64) : 0n);
     const lastCrank = Number(Buffer.from(dd).readBigInt64LE(146));
     donation = {
-      address: h.key, configId: keyAt(dd, 10), configHex: '0x' + Buffer.from(dd.subarray(10, 42)).toString('hex'), pendingLamports: pending.toString(),
+      address: h.key, configId: keyAt(dd, 10), pendingLamports: pending.toString(),
       totalDonatedLamports: u64(dd, 138).toString(), lastCrankAt: lastCrank > 0 ? new Date(lastCrank * 1000).toISOString() : null
     };
   }
@@ -301,28 +296,18 @@ async function readChain(rpc, { minContextSlot = 0 } = {}) {
   const share = BigInt(donationBps);
 
   return {
-    launched: true,
     slot,
     locked,
     shareBps: donationBps,
     creatorVaultLamports: (creatorVault * share / 10000n).toString(),
     ammVaultLamports: (ammVault * share / 10000n).toString(),
     donation,
-    accounts: accountsOut
+    accounts: { sharing: a.sharing, creatorVault: a.curveVault, pumpswapVault: a.ammVault }
   };
-}
-
-// Who does this donation config actually pay? Returns Feeding America's weight (0-100) in it.
-async function charityWeight(fetchImpl, configHex) {
-  const c = await fetchJson(fetchImpl, CONFIG_API + configHex);
-  if (!c || !c.id || c.id.hex !== configHex || !Array.isArray(c.charities)) throw new Error('malformed donation config');
-  const all = [...c.charities, ...(c.users || [])], total = all.reduce((s, x) => s + Number(x.weight || 0), 0);
-  const fa = c.charities.find(x => x.id === EXPECTED.charityId);
-  return fa && total > 0 ? Number(fa.weight) * 100 / total : 0;
 }
 
 module.exports = {
   EXPECTED, MEALS_PER_USD, RefreshRejected,
   fetchAllReceipts, validateReceipt, buildLedger, summarize, ledgerToJson, ledgerFromJson,
-  makeRpc, readChain, deriveAccounts, charityWeight, isFoodReceipt
+  makeRpc, readChain, deriveAccounts, isFoodReceipt
 };

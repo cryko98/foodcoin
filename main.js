@@ -6,9 +6,9 @@
 
   /* ======= LAUNCH CONFIG: fill these in when ready ======= */
   const CONFIG = {
-    CA: '8epN9QgekaNwFti7RHkTPMEw2qJFHhe3EWuCuqoFpump', // $FOOD contract address. Empty = "COMING SOON"
+    CA: 'FTu55MyigXns96jz4nTCDDiTCjYJjyrHSceCgG9Upump', // $FOOD contract address. Empty = "COMING SOON"
     X_URL: 'https://x.com/foodcoinpf', // official X account
-    BUY_URL: 'https://pump.fun/coin/8epN9QgekaNwFti7RHkTPMEw2qJFHhe3EWuCuqoFpump', // empty = "soon" toast
+    BUY_URL: 'https://pump.fun/coin/FTu55MyigXns96jz4nTCDDiTCjYJjyrHSceCgG9Upump', // empty = "soon" toast
   };
 
   const $ = (s, c = document) => c.querySelector(s);
@@ -39,10 +39,15 @@
   const theme = { ...THEMES.cream };
   const rootStyle = document.documentElement.style;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
+  let fgRGB = [228, 39, 33];
   let currentTheme = 'cream';
+  const toRGB = c => c.startsWith('#')
+    ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
+    : c.match(/[\d.]+/g).slice(0, 3).map(Number);
   function applyTheme() {
     rootStyle.setProperty('--bg', theme.bg);
     rootStyle.setProperty('--fg', theme.fg);
+    fgRGB = toRGB(theme.fg);
   }
   function setTheme(name) {
     if (!THEMES[name] || name === currentTheme) return;
@@ -175,36 +180,14 @@
     const c = $('#snow');
     const ctx = c.getContext('2d');
     let w, h, dpr, flakes = [];
-    const count = () => (innerWidth < 700 ? 80 : 190);
-    // soft flakes plus a few six-armed crystals; drawn once as sprites, then stamped
-    const sprite = (size, draw) => { const s = document.createElement('canvas'); s.width = s.height = size; draw(s.getContext('2d'), size / 2); return s; };
-    const soft = tint => sprite(48, (g, m) => {
-      const a = g.createRadialGradient(m, m, 0, m, m, m);
-      a.addColorStop(0, '#fff'); a.addColorStop(0.5, '#fff'); a.addColorStop(0.62, tint); a.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = a; g.fillRect(0, 0, 48, 48);
+    const count = () => (innerWidth < 700 ? 60 : 140);
+    const make = () => ({
+      x: Math.random() * w, y: Math.random() * h,
+      r: (Math.random() * 1.7 + 0.35) * dpr,
+      s: Math.random() * 0.55 + 0.2,
+      d: Math.random() * Math.PI * 2,
+      o: Math.random() * 0.5 + 0.12
     });
-    const crystal = edge => sprite(96, (g, m) => {
-      g.translate(m, m); g.lineCap = 'round';
-      const arms = () => { for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -40);
-        for (const [y, l] of [[-16, 9], [-28, 11]]) { g.moveTo(0, y); g.lineTo(l, y - l); g.moveTo(0, y); g.lineTo(-l, y - l); } g.stroke(); } };
-      if (edge) { g.strokeStyle = edge; g.lineWidth = 9; arms(); }
-      g.strokeStyle = '#fff'; g.lineWidth = 4.5; arms();
-    });
-    // on cream, white needs a cold blue edge to read as snow
-    const art = {
-      red: { soft: soft('rgba(255,255,255,.55)'), crystal: crystal(null) },
-      cream: { soft: soft('rgba(150,192,214,.75)'), crystal: crystal('rgba(150,192,214,.85)') }
-    };
-    const make = (_, i) => {
-      const big = i % 9 === 0;
-      return {
-        x: Math.random() * w, y: Math.random() * h, big,
-        r: (big ? Math.random() * 6 + 6 : Math.random() * 2.6 + 1) * dpr,
-        s: Math.random() * 0.55 + (big ? 0.45 : 0.25),
-        d: Math.random() * Math.PI * 2, a: Math.random() * Math.PI, spin: (Math.random() - 0.5) * 0.014,
-        o: big ? Math.random() * 0.3 + 0.5 : Math.random() * 0.45 + 0.4
-      };
-    };
     function resize() {
       dpr = Math.min(devicePixelRatio || 1, 2);
       w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr;
@@ -218,28 +201,19 @@
     (function tick() {
       ctx.clearRect(0, 0, w, h);
       const v = lenis ? lenis.velocity : 0;
-      vel += (Math.max(-60, Math.min(60, v)) - vel) * 0.08;
+      vel += (v - vel) * 0.08;
       wind += (targetWind - wind) * 0.02;
       for (const f of flakes) {
         f.d += 0.012;
-        const depth = Math.min(f.r / dpr, 3.2);
-        f.a += f.spin;
-        f.y += (f.s + depth * 0.2) * dpr - vel * 0.16 * depth;
+        f.y += (f.s + f.r / dpr * 0.25) * dpr - vel * 0.18 * (f.r / dpr);
         f.x += (Math.sin(f.d) * 0.35 + wind) * dpr;
-        const m = f.r * 1.5 + 4;
-        if (f.y > h + m || f.y < -m) { // wrap keeping the overshoot, so fast scrolls don't bunch flakes into a line
-          const range = h + m * 2;
-          f.y = ((f.y + m) % range + range) % range - m;
-          f.x = Math.random() * w;
-        }
-        if (f.x > w + m) f.x = -m; else if (f.x < -m) f.x = w + m;
-        ctx.globalAlpha = f.o;
-        const img = art[currentTheme][f.big ? 'crystal' : 'soft'];
-        if (f.big) {
-          ctx.setTransform(Math.cos(f.a), Math.sin(f.a), -Math.sin(f.a), Math.cos(f.a), f.x, f.y);
-          ctx.drawImage(img, -f.r, -f.r, f.r * 2, f.r * 2);
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-        } else ctx.drawImage(img, f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
+        if (f.y > h + 10) { f.y = -10; f.x = Math.random() * w; }
+        if (f.y < -12) { f.y = h + 8; f.x = Math.random() * w; }
+        if (f.x > w + 10) f.x = -10; else if (f.x < -10) f.x = w + 10;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${fgRGB[0]},${fgRGB[1]},${fgRGB[2]},${f.o * (currentTheme === 'red' ? 1 : 0.55)})`;
+        ctx.fill();
       }
       requestAnimationFrame(tick);
     })();

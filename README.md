@@ -3,7 +3,6 @@
 A Solana memecoin with a dinner plan: 100% of creator fees go, locked on-chain, through donate.gg to Feeding America.
 
 - Site: `index.html`, `styles.css`, `main.js` (animations), `meter.js` (Meal Meter client), assets in `assets/`.
-- Winter look: `winter.css` + `winter.js` (lights, snow scenes, baubles, snow caps). Delete both and their tags to remove it.
 - Motion: GSAP + ScrollTrigger + Lenis, self-hosted in `assets/vendor/`. Fonts self-hosted in `assets/fonts/`.
 - API: `api/meter.js`, a Vercel serverless function (core logic in `api/_lib/meter-core.js`).
 - Promo video source: `video/` (composition, synthesized soundtrack, renderer).
@@ -14,22 +13,13 @@ The top of `main.js` holds the contract address, X link and buy link:
 
 ```js
 const CONFIG = {
-  CA: '8epN9QgekaNwFti7RHkTPMEw2qJFHhe3EWuCuqoFpump',   // empty = "COMING SOON"
+  CA: 'FTu55MyigXns96jz4nTCDDiTCjYJjyrHSceCgG9Upump',
   X_URL: 'https://x.com/foodcoinpf',
-  BUY_URL: 'https://pump.fun/coin/8epN9QgekaNwFti7RHkTPMEw2qJFHhe3EWuCuqoFpump'   // empty = "Soon"
+  BUY_URL: 'https://pump.fun/coin/FTu55MyigXns96jz4nTCDDiTCjYJjyrHSceCgG9Upump'
 };
 ```
 
 Every X button, the Buy button and the Copy CA controls pick these up automatically.
-
-## Launch behaviour
-
-The meter detects launch by itself: while the mint in `EXPECTED` (`api/_lib/meter-core.js`) doesn't exist on-chain it
-shows zeros; once it does, it reads the fee-sharing setup and settled donations. The "→ Feeding America · locked" badge
-only appears when the on-chain split is locked and donate.gg confirms the donation config pays Feeding America.
-
-To switch to another coin: set `CA` and `BUY_URL` in `main.js`, `mint` in `EXPECTED`, empty `receipts` in
-`api/_data/settled-snapshot.json`, and bump the `?v=` tags.
 
 ## Meal Meter (settled donations, server-side)
 
@@ -42,7 +32,7 @@ meals = floor( sum(usdNetE6 of settled $FOOD receipts) × 20 / 1,000,000 )
 
 - Net of donate.gg's processing fee: `gross = net + fee + tip` is checked on every receipt (USD and token amounts).
 - No live SOL price: a settled donation keeps its recorded dollar value, so a price move can't change counted meals.
-- A receipt only counts if it matches the $FOOD mint, Solana (`101`), the Pump Fees donation source, a valid
+- A receipt only counts if it matches the $FOOD mint, Solana (`101`), the Pump Fees donation source, the FOOD
   donation config, Feeding America, USDC settlement and a wrapped-SOL input, is `settled` (receipt and parent),
   and carries a settlement transaction, slot and timestamp. Inconsistent $FOOD receipts reject the refresh.
 - Every page is read before publishing (no partial totals). Receipts are deduplicated by receipt id, because

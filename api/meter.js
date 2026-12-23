@@ -16,10 +16,6 @@
 const core = require('./_lib/meter-core');
 const snapshot = require('./_data/settled-snapshot.json');
 
-// Pre-launch is detected, not configured: while the mint doesn't exist on-chain the meter answers with
-// zeros, and it goes live by itself once the coin launches.
-const PRELAUNCH_TTL = 30 * 1000;
-
 const SETTLED_TTL = 5 * 60 * 1000; // re-read receipts at most every 5 minutes per instance
 const CHAIN_TTL = 2 * 60 * 1000;
 const STALE_AFTER = 20 * 60 * 1000;
@@ -32,7 +28,7 @@ const rpc = core.makeRpc(fetch, RPC_URLS);
 const state = {
   committed: core.ledgerFromJson(snapshot.receipts),
   settled: null, settledAt: 0, settledSource: 'snapshot', settledError: null,
-  chain: null, chainAt: 0, chainError: null, lastSlot: 0, weights: new Map(),
+  chain: null, chainAt: 0, chainError: null, lastSlot: 0,
   inflight: null, backoffUntil: 0, failures: 0
 };
 state.settled = core.summarize(state.committed);
@@ -60,12 +56,6 @@ async function refreshChain() {
   try {
     const c = await core.readChain(rpc, { minContextSlot: state.lastSlot });
     if (c.slot < state.lastSlot) throw new Error('older snapshot');
-    if (c.donation) { // verify who the on-chain donation config pays (cached per config)
-      const hex = c.donation.configHex;
-      try { if (!state.weights.has(hex)) state.weights.set(hex, await core.charityWeight(fetch, hex)); }
-      catch (e) { console.error('[meter] config lookup failed:', e.message); }
-      c.feedingAmericaWeight = state.weights.has(hex) ? state.weights.get(hex) : null;
-    }
     state.lastSlot = c.slot;
     state.chain = c;
     state.chainAt = Date.now();
@@ -78,15 +68,13 @@ async function refreshChain() {
   }
 }
 
-const isPrelaunch = () => !!state.chain && !state.chain.launched && state.settled.receipts === 0;
-
 async function refresh() {
   if (state.inflight) return state.inflight;            // concurrent requests share one refresh
   if (Date.now() < state.backoffUntil) return;
   const now = Date.now();
   const jobs = [];
-  if (!isPrelaunch() && (now - state.settledAt > SETTLED_TTL || state.settledSource === 'snapshot')) jobs.push(refreshSettled());
-  if (now - state.chainAt > (isPrelaunch() ? PRELAUNCH_TTL : CHAIN_TTL)) jobs.push(refreshChain());
+  if (now - state.settledAt > SETTLED_TTL || state.settledSource === 'snapshot') jobs.push(refreshSettled());
+  if (now - state.chainAt > CHAIN_TTL) jobs.push(refreshChain());
   if (!jobs.length) return;
   state.inflight = Promise.allSettled(jobs).then(results => {
     const ok = results.every(r => r.status === 'fulfilled' && r.value);
@@ -96,21 +84,7 @@ async function refresh() {
   return state.inflight;
 }
 
-function prelaunchPayload() {
-  const at = new Date().toISOString();
-  return {
-    version: 2,
-    prelaunch: true,
-    mint: core.EXPECTED.mint,
-    generatedAt: at,
-    settled: { ...core.summarize(new Map()), fetchedAt: at, source: 'prelaunch', stale: false, error: null },
-    pending: { launched: false, slot: state.chain.slot, locked: false, shareBps: 0, creatorVaultLamports: '0', ammVaultLamports: '0', donation: null, accounts: null, fetchedAt: at, stale: false, error: null },
-    errors: { settled: null, chain: null }
-  };
-}
-
 function payload() {
-  if (isPrelaunch()) return prelaunchPayload();
   const now = Date.now();
   return {
     version: 2,
@@ -141,7 +115,7 @@ module.exports = async function handler(req, res) {
   const body = JSON.stringify(payload());
   res.statusCode = 200;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', isPrelaunch() ? 'public, max-age=30, s-maxage=60' : 'public, max-age=240, s-maxage=300, stale-while-revalidate=900');
+  res.setHeader('Cache-Control', 'public, max-age=240, s-maxage=300, stale-while-revalidate=900');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.end(req.method === 'HEAD' ? undefined : body);
 };
