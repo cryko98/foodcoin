@@ -15,6 +15,7 @@
 /* string lights */
 .lights { position: absolute; left: 0; right: 0; height: 84px; pointer-events: none; overflow: hidden; z-index: 2; }
 .lights svg { max-width: none; }
+.hero .btn-ghost { background: var(--cream); } /* stays readable over the trees */
 .hero .lights { top: 62px; }
 @media (min-width: 901px) { .hero { padding-top: 134px; } .coin-stage { top: 17vh; } }
 .advent .lights { top: 0; }
