@@ -16,7 +16,8 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon-santa.png">
 
   <link rel="stylesheet" href="assets/fonts/fonts.css?v=20261223">
-  <link rel="stylesheet" href="styles.css?v=20261223">
+  <link rel="stylesheet" href="styles.css?v=20261223c">
+  <link rel="stylesheet" href="winter.css?v=20261223c">
 </head>
 <body class="is-loading">
 
@@ -68,6 +69,8 @@
     <!-- ============ HERO ============ -->
     <section class="hero" data-theme="cream">
       <div class="hero-glow"></div>
+      <div class="lights" data-lights aria-hidden="true"></div>
+      <div class="scene" data-scene="hero" aria-hidden="true"></div>
       <p class="eyebrow">A Solana memecoin with a dinner plan</p>
 
       <h1 class="hero-title" aria-label="Put food on the table.">
@@ -111,8 +114,7 @@
     </section>
 
     <!-- ============ MEAL METER (live, on-chain) ============ -->
-    <!-- data-prelaunch: meter shows zero and makes no requests. Remove it when the new coin is live. -->
-    <section class="meter" id="meter" data-prelaunch data-theme="cream" aria-label="Live donation tracker">
+    <section class="meter" id="meter" data-theme="cream" aria-label="Live donation tracker">
       <div class="meter-card">
         <div class="meter-top">
           <p class="label"><span>Live</span> The meal meter</p>
@@ -173,7 +175,7 @@
       </div>
       <div class="ex-stage">
         <div class="ex-frame" data-hover>
-          <video class="ex-video" src="assets/explain.mp4" poster="assets/explain-poster.jpg" preload="none" playsinline></video>
+          <video class="ex-video" src="assets/explain-v2.mp4" poster="assets/explain-poster.jpg" preload="none" playsinline></video>
           <button class="ex-play" type="button" aria-label="Play the explainer video">
             <span class="ex-play-btn">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>
@@ -194,8 +196,8 @@
       </div>
       <div class="band band-cream">
         <div class="marquee-track reverse">
-          <span>Nobody should be hungry on Christmas <i>≈</i> Built on Solana <i>≈</i> Creator rewards → real meals <i>≈</i></span>
-          <span>Nobody should be hungry on Christmas <i>≈</i> Built on Solana <i>≈</i> Creator rewards → real meals <i>≈</i></span>
+          <span>Nobody should be hungry on Christmas <i>❄&#xFE0E;</i> Built on Solana <i>❄&#xFE0E;</i> Creator rewards → real meals <i>❄&#xFE0E;</i></span>
+          <span>Nobody should be hungry on Christmas <i>❄&#xFE0E;</i> Built on Solana <i>❄&#xFE0E;</i> Creator rewards → real meals <i>❄&#xFE0E;</i></span>
         </div>
       </div>
     </section>
@@ -210,6 +212,7 @@
 
     <!-- ============ STATS (pinned) ============ -->
     <section class="stats" data-theme="red" aria-label="Hunger statistics">
+      <div class="baubles wide" data-baubles="25%,120,54,#FFF1CA; 28.5%,70,38,#E9B44C; 72%,86,42,#2E6B47; 75.5%,140,58,#FFF1CA" aria-hidden="true"></div>
       <div class="stats-head">
         <p class="label"><span>02</span> The empty plate index</p>
         <p class="stat-index"><b>01</b> / 05</p>
@@ -320,6 +323,7 @@
 
     <!-- ============ THE TABLE (pinned) ============ -->
     <section class="table-scene" id="table" data-theme="cream" aria-label="The table fills up as you scroll">
+      <div class="baubles wide" data-baubles="80%,90,44,#2E6B47; 85%,150,60,#E42721; 89.5%,70,36,#E9B44C" aria-hidden="true"></div>
       <div class="ts-top">
         <p class="label"><span>04</span> The table</p>
         <div class="ts-heads">
@@ -495,6 +499,7 @@
 
     <!-- ============ TOKEN ============ -->
     <section class="token" id="token" data-theme="red">
+      <div class="baubles" data-baubles="82%,70,46,#2E6B47; 90%,120,58,#FFF1CA; 74%,34,32,#E9B44C" aria-hidden="true"></div>
       <div class="token-grid">
         <div class="token-copy">
           <p class="label"><span>05</span> The coin</p>
@@ -561,6 +566,8 @@
       <p class="advent-after" data-reveal>Hunger doesn't end on December 26th. <em>Neither do we.</em></p>
     </section>
 
+    <div class="scene scene-end" data-scene="village" aria-hidden="true"></div>
+
     <!-- ============ FOOTER ============ -->
     <footer class="footer" data-theme="red">
       <div class="footer-cta">
@@ -614,10 +621,11 @@
     };
     setTimeout(function () { if (!window.__fcBooted) window.__fcRescue(); }, 8000);
   </script>
-  <script src="meter.js?v=20261223"></script>
+  <script src="winter.js?v=20261223c"></script>
+  <script src="meter.js?v=20261223c"></script>
   <script src="assets/vendor/gsap.min.js"></script>
   <script src="assets/vendor/ScrollTrigger.min.js"></script>
   <script src="assets/vendor/lenis.min.js"></script>
-  <script src="main.js?v=20261223"></script>
+  <script src="main.js?v=20261223c"></script>
 </body>
 </html>

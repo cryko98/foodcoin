@@ -12,6 +12,7 @@
   // and reuses a reading from the last 4 minutes across page loads.
   const REFRESH_MS = 5 * 60 * 1000;
   const REUSE_MS = 4 * 60 * 1000;
+  const PRELAUNCH_MS = 60 * 1000; // before launch, look a little more often so the switch to live is quick
   const TIMEOUT_MS = 12000;
   const CACHE_KEY = 'foodcoin:meter:v3';
   try { localStorage.removeItem('foodcoin:meter:v2'); } catch {} // readings of the previous coin
@@ -107,11 +108,24 @@
 
   /* ---------- render ---------- */
   let last = null;
+  function renderPrelaunch() {
+    animateTo(0);
+    els.usd.textContent = els.fees.textContent = els.tSent.textContent = '$0';
+    els.receipts.textContent = '0';
+    els.tVault.textContent = els.tPending.textContent = sol('0');
+    for (const a of [els.tVaultLink, els.tPendingLink, els.tSentLink]) setLink(a, null);
+    els.lock.hidden = true;
+    els.updated.textContent = 'The counter starts by itself when the coin launches';
+    setLive('is-idle', 'Starts at launch');
+  }
   function render(d) {
     last = d;
+    card.parentElement.toggleAttribute('data-prelaunch', !!d.prelaunch);
     const s = d.settled, p = d.pending;
     els.ca.textContent = short(d.mint);
     els.ca.href = 'https://solscan.io/token/' + d.mint;
+
+    if (d.prelaunch) return renderPrelaunch();
 
     if (s) {
       const meals = Number(s.meals);
@@ -134,11 +148,12 @@
       els.tPending.textContent = p.donation ? sol(p.donation.pendingLamports) : sol('0');
       setLink(els.tVaultLink, p.accounts && 'https://solscan.io/account/' + (BigInt(p.ammVaultLamports) > 0n ? p.accounts.pumpswapVault : p.accounts.creatorVault));
       setLink(els.tPendingLink, p.donation && 'https://solscan.io/account/' + p.donation.address);
-      if (p.locked && s) {
+      els.lock.hidden = true;
+      if (p.locked && s && p.shareBps > 0 && p.feedingAmericaWeight > 0) { // only claim what the chain and donate.gg confirm
         const gross = BigInt(s.grossUsdE6), fee = BigInt(s.feeUsdE6);
         const pct = gross > 0n ? Math.round(Number(fee * 10000n / gross) / 100) : null;
         els.lock.hidden = false;
-        els.lock.textContent = `🔒 ${Math.round(p.shareBps / 100)}% of creator fees → donate.gg → Feeding America · locked forever`
+        els.lock.textContent = `🔒 ${Math.round(p.shareBps * p.feedingAmericaWeight / 10000)}% of creator fees → donate.gg → Feeding America · locked forever`
           + (pct !== null ? ` · donate.gg's ${pct}% processing fee is deducted before settlement` : '');
       }
     } else {
@@ -153,7 +168,7 @@
   }
 
   function updateStatusLine() {
-    if (!last) return;
+    if (!last || last.prelaunch) return;
     const s = last.settled;
     if (!s || !s.fetchedAt) { els.updated.textContent = 'Settled data unavailable right now. Retrying'; return; }
     const parts = [`Settled data ${s.stale ? 'cached, last confirmed' : 'updated'} ${ago(s.fetchedAt)}`];
@@ -161,19 +176,6 @@
     els.updated.textContent = parts.join(' · ');
   }
   setInterval(updateStatusLine, 15000);
-
-  /* ---------- pre-launch: everything at zero, no requests ---------- */
-  if (card.closest('[data-prelaunch]')) {
-    els.usd.textContent = els.fees.textContent = els.tSent.textContent = '$0';
-    els.receipts.textContent = '0';
-    els.tVault.textContent = els.tPending.textContent = sol('0');
-    for (const a of [els.tVaultLink, els.tPendingLink, els.tSentLink]) setLink(a, null);
-    els.ca.textContent = 'Coming soon';
-    els.ca.removeAttribute('href');
-    els.updated.textContent = 'The counter starts when the coin launches';
-    setLive('is-idle', 'Starts at launch');
-    return;
-  }
 
   /* ---------- polling (frugal) ---------- */
   let busy = false, lastFetchAt = 0, onScreen = false;
@@ -183,13 +185,13 @@
     const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
     if (c && c.data && Date.now() - c.at < 24 * 3600 * 1000) {
       render(c.data);
-      if (Date.now() - c.at < REUSE_MS) lastFetchAt = c.at;
+      if (Date.now() - c.at < (c.data.prelaunch ? PRELAUNCH_MS : REUSE_MS)) lastFetchAt = c.at;
     }
   } catch {}
 
   async function load() {
     if (busy || document.hidden || !onScreen) return;
-    if (lastFetchAt && Date.now() - lastFetchAt < REFRESH_MS) return;
+    if (lastFetchAt && Date.now() - lastFetchAt < (last && last.prelaunch ? PRELAUNCH_MS : REFRESH_MS)) return;
     busy = true;
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {

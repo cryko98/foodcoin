@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const core = require('./meter-core');
 const { EXPECTED } = core;
+const CONFIG = '0x97e48800947c64f7eb8c4e73cf9cc87c03d796a1c16ecf9f1078b90439120265';
 
 let n = 0;
 const TX = '5E59MfV6YcLyABJAdHUuUqJN4i4B8hrsu35zsWgoBcnqf2oorNaCQg36GCEF67shAKnuvTevNvN59fUMkYMbzhtE';
@@ -27,7 +28,7 @@ function receipt(over = {}) {
         token: { address: over.mint ?? EXPECTED.mint, chainId: 101 },
         donationSource: { address: over.source ?? EXPECTED.donationSource }
       },
-      config: { id: over.configId ?? EXPECTED.configId },
+      config: { id: over.configId ?? CONFIG },
       settlementToken: { address: over.usdc ?? EXPECTED.usdc, decimals: over.decimals ?? 6, chainId: 101 },
       inputToken: { address: over.input ?? EXPECTED.wsol }
     }
@@ -132,7 +133,8 @@ test('RPC failover: second provider answers when the first fails; URLs are redac
 });
 
 test('derived accounts match the known on-chain addresses', async () => {
-  const a = await core.deriveAccounts();
+  // independently verified addresses of the previous coin
+  const a = await core.deriveAccounts('FTu55MyigXns96jz4nTCDDiTCjYJjyrHSceCgG9Upump');
   assert.equal(a.sharing, 'FSdaVxmpm9sjzzmAkGUXFRwRVAkUSPmY7XXtYgurU1Ct');
   assert.equal(a.curveVault, 'J2zFH9KTTeKWcqw5ZhF2HZRbPG3jJSpdxoHjp6kRfoRG');
   assert.equal(a.ammVault, '7Q3zzfhwPDmARTd3foNN3KvG4FRV8jebCYBgeUMRdpbX');
@@ -142,6 +144,28 @@ test('bundled snapshot is valid and self-consistent', () => {
   const snap = require('../_data/settled-snapshot.json');
   const l = core.ledgerFromJson(snap.receipts);
   const s = core.summarize(l);
-  assert.ok(s.receipts > 0);
+  assert.equal(s.receipts, snap.receipts.length);
   assert.equal(BigInt(s.grossUsdE6), BigInt(s.netUsdE6) + BigInt(s.feeUsdE6) + BigInt(s.tipUsdE6));
+});
+
+test('a pinned donation config rejects receipts from another config', () => {
+  const other = '0x' + 'ab'.repeat(32);
+  assert.equal(core.buildLedger([receipt()], { configId: CONFIG }).ledger.size, 1);
+  assert.throws(() => core.buildLedger([receipt({ configId: other })], { configId: CONFIG }), core.RefreshRejected);
+});
+
+test('pre-mint coin reads as not launched; launched without fee sharing routes nothing', async () => {
+  const rpc = mint => async () => ({ context: { slot: 7 }, value: [null, null, null, mint] });
+  assert.deepEqual(await core.readChain(rpc(null)), { launched: false, slot: 7 });
+  const live = await core.readChain(rpc({ owner: 'x', lamports: 1, data: ['', 'base64'] }));
+  assert.equal(live.launched, true);
+  assert.equal(live.shareBps, 0);
+  assert.equal(live.donation, null);
+});
+
+test('charity weight comes from the config, and is 0 for other charities', async () => {
+  const cfg = charities => async () => ({ ok: true, text: async () => JSON.stringify({ id: { hex: CONFIG }, users: [], charities }) });
+  assert.equal(await core.charityWeight(cfg([{ id: EXPECTED.charityId, weight: '100' }]), CONFIG), 100);
+  assert.equal(await core.charityWeight(cfg([{ id: EXPECTED.charityId, weight: '25' }, { id: 'x', weight: '75' }]), CONFIG), 25);
+  assert.equal(await core.charityWeight(cfg([{ id: 'x', weight: '100' }]), CONFIG), 0);
 });
